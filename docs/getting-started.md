@@ -7,6 +7,7 @@ This guide walks you through installing and running PPM for the first time. By t
 - PostgreSQL 14 or higher
 - A table using [declarative RANGE partitioning](https://www.postgresql.org/docs/current/ddl-partitioning.html#DDL-PARTITIONING-DECLARATIVE)
 - A partition key column of type `date`, `timestamp`, `timestamptz`, or `uuid`
+- **No** default partition set.
 
 ## Quick Start
 
@@ -33,6 +34,8 @@ CREATE TABLE public.logs (
 ) PARTITION BY RANGE (created_at);
 ```
 
+> Default partitions are not supported by PPM, that's why we did not initialize one.
+
 ### 3. Create a Configuration File
 
 Create a `postgresql-partition-manager.yaml` file:
@@ -48,6 +51,7 @@ partitions:
     table: logs
     partitionKey: created_at
     interval: monthly
+    initialRetention: 1
     retention: 12
     preProvisioned: 3
     cleanupPolicy: drop
@@ -98,7 +102,7 @@ Partitions: logs_2025_06 FOR VALUES FROM ('2025-06-01 00:00:00+00') TO ('2025-07
 
 PPM will:
 
-1. **Provision** future partitions based on the `preProvisioned` setting
+1. **Provision** future and current partitions based on the `initialRetention` and `preProvisioned` settings
 2. **Cleanup** outdated partitions beyond the `retention` period
 3. **Check** that existing partitions match the expected configuration
 
