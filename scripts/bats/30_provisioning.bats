@@ -547,3 +547,40 @@ EOF
 
   rm "$CONFIGURATION_FILE"
 }
+
+@test "Test that reloptions of the latest partition are applied to new partitions" {
+  local TABLE=$(generate_table_name)
+  create_partitioned_table ${TABLE}
+  # a TOASTable column, so that partitions have a TOAST table
+  execute_sql "ALTER TABLE \"${TABLE}\" ADD COLUMN payload TEXT;"
+
+  local CONFIGURATION=$(basic_configuration "$TABLE" monthly created_at 1 1)
+  local CONFIGURATION_FILE=$(generate_configuration_file "${CONFIGURATION}")
+
+  PPM_WORK_DATE="2025-01-15" run "$PPM_PROG" run provisioning -c ${CONFIGURATION_FILE}
+  assert_success
+
+  execute_sql "ALTER TABLE \"${TABLE}_2025_02\" SET (fillfactor=70, toast.autovacuum_enabled=false);"
+
+  PPM_WORK_DATE="2025-02-15" run "$PPM_PROG" run provisioning -c ${CONFIGURATION_FILE}
+  assert_success
+
+  local check_query="SELECT c.reloptions, t.reloptions FROM pg_class c JOIN pg_class t ON t.oid=c.reltoastrelid
+   WHERE c.oid='\"${TABLE}_2025_03\"'::regclass;"
+
+  run execute_sql_commands "$check_query"
+  assert_output "{fillfactor=70}|{autovacuum_enabled=false}"
+
+  # With "copyReloptions" disabled, new partitions get the default storage parameters
+  yq eval ".partitions.unittest.copyReloptions = false" -i ${CONFIGURATION_FILE}
+  PPM_WORK_DATE="2025-03-15" run "$PPM_PROG" run provisioning -c ${CONFIGURATION_FILE}
+  assert_success
+
+  check_query="SELECT c.reloptions IS NULL, t.reloptions IS NULL FROM pg_class c JOIN pg_class t ON t.oid=c.reltoastrelid
+   WHERE c.oid='\"${TABLE}_2025_04\"'::regclass;"
+
+  run execute_sql_commands "$check_query"
+  assert_output "t|t"
+
+  rm "$CONFIGURATION_FILE"
+}

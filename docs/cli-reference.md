@@ -9,7 +9,7 @@ Simplified PostgreSQL partitioning management
 **Usage:**
 
 ```
-postgresql-partition-manager
+postgresql-partition-manager 
 ```
 
 **Flags:**
@@ -148,3 +148,4 @@ postgresql-partition-manager validate
 | --lock-timeout |  | 100 | Set lock_timeout (ms) |
 | --log-format | -l | json | Log format (text or json) |
 | --statement-timeout |  | 3000 | Set statement_timeout (ms) |
+

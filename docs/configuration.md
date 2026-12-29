@@ -63,6 +63,29 @@ Each entry in the `partitions` map defines a managed partition:
 | `retention` | Number of partitions to retain | |
 | `initialRetention` | Number of partitions in the past to create when provisioning. `0` creates none; must be between `0` and `retention` | `retention` |
 | `cleanupPolicy` | Cleanup behavior: `drop` (detach and drop) or `detach` (detach only) | |
+| `copyReloptions` | Copy [storage parameters](#storage-parameters) to new partitions | `true` |
+
+## Storage Parameters
+
+When provisioning creates a partition, by default it copies the storage parameters (reloptions), including the `toast.*` ones, from the existing partition with the highest bounds.
+
+To change the settings of future partitions, alter the latest one:
+
+```sql
+ALTER TABLE logs_2025_03 SET (fillfactor = 70, autovacuum_vacuum_scale_factor = 0.01);
+```
+
+The first partition of a table gets PostgreSQL defaults. Existing partitions are not modified.
+
+To create partitions with PostgreSQL defaults instead, set `copyReloptions` to `false` on the table:
+
+```yaml
+partitions:
+  my_logs:
+    schema: public
+    # ...
+    copyReloptions: false
+```
 
 ## Environment Variables
 

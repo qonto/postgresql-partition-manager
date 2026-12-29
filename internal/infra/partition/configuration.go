@@ -23,6 +23,7 @@ type Configuration struct {
 	InitialRetention int           `mapstructure:"initialRetention" validate:"min=0"`
 	PreProvisioned   int           `mapstructure:"preProvisioned" validate:"required,gt=0"`
 	CleanupPolicy    CleanupPolicy `mapstructure:"cleanupPolicy" validate:"required,oneof=drop detach"`
+	CopyReloptions   bool          `mapstructure:"copyReloptions"`
 }
 
 func (p Configuration) GeneratePartition(forDate time.Time) (Partition, error) {

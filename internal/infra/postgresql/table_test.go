@@ -3,6 +3,7 @@ package postgresql_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -28,12 +29,49 @@ func TestCreateTableLikeTable(t *testing.T) {
 	mock, p := setupMock(t, pgxmock.QueryMatcherEqual)
 
 	mock.ExpectExec(query).WillReturnResult(pgxmock.NewResult("CREATE", 1))
-	err := p.CreateTableLikeTable(schema, table, parentTable)
+	err := p.CreateTableLikeTable(schema, table, parentTable, "")
 	assert.Nil(t, err, "DropTable should succeed")
 
 	mock.ExpectExec(query).WillReturnError(ErrPostgreSQLConnectionFailure)
-	err = p.CreateTableLikeTable(schema, table, parentTable)
+	err = p.CreateTableLikeTable(schema, table, parentTable, "")
 	assert.Error(t, err, "DropTable should fail")
+}
+
+func TestCreateTableLikeTableWithReloptions(t *testing.T) {
+	source := "previous_partition"
+	createQuery := fmt.Sprintf("CREATE TABLE %s (LIKE %s INCLUDING ALL)",
+		pgx.Identifier{testSchema, testTable}.Sanitize(),
+		pgx.Identifier{testSchema, testParentTable}.Sanitize())
+
+	testCases := []struct {
+		name       string
+		reloptions []string
+		query      string
+	}{
+		{"no storage parameters", nil, createQuery},
+		{"storage parameters", []string{"fillfactor='70'", "toast.autovacuum_enabled='false'"}, createQuery + " WITH (fillfactor='70', toast.autovacuum_enabled='false')"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			mock, p := setupMock(t, pgxmock.QueryMatcherRegexp)
+
+			rows := mock.NewRows([]string{"format"})
+			for _, reloption := range tc.reloptions {
+				rows.AddRow(reloption)
+			}
+
+			mock.ExpectQuery("pg_options_to_table").WithArgs(testSchema, source).WillReturnRows(rows)
+			mock.ExpectExec("^" + regexp.QuoteMeta(tc.query) + "$").WillReturnResult(pgxmock.NewResult("CREATE", 1))
+
+			assert.Nil(t, p.CreateTableLikeTable(testSchema, testTable, testParentTable, source))
+			assert.Nil(t, mock.ExpectationsWereMet())
+		})
+	}
+
+	mock, p := setupMock(t, pgxmock.QueryMatcherRegexp)
+	mock.ExpectQuery("pg_options_to_table").WillReturnError(ErrPostgreSQLConnectionFailure)
+	assert.Error(t, p.CreateTableLikeTable(testSchema, testTable, testParentTable, source))
 }
 
 func TestDropTable(t *testing.T) {

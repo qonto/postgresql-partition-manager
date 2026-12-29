@@ -30,16 +30,22 @@ func FromViper(v *viper.Viper) (*Config, error) {
 		return nil, fmt.Errorf("unable to load configuration: %w", err)
 	}
 
-	// "initialRetention" defaults to "retention" only when the key is absent:
-	// 0 is a valid explicit value. Viper lowercases keys.
+	// Defaults apply only when a key is absent: 0 is a valid explicit value for
+	// "initialRetention" (defaults to "retention"), and false for "copyReloptions"
+	// (defaults to true). Viper lowercases keys.
 	raw := v.GetStringMap("partitions")
 
 	for name, p := range c.Partitions {
 		if m, ok := raw[name].(map[string]any); ok {
 			if _, set := m["initialretention"]; !set {
 				p.InitialRetention = p.Retention
-				c.Partitions[name] = p
 			}
+
+			if _, set := m["copyreloptions"]; !set {
+				p.CopyReloptions = true
+			}
+
+			c.Partitions[name] = p
 		}
 	}
 

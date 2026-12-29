@@ -42,13 +42,13 @@ func (_m *PostgreSQLClient) SetPartitionReplicaIdentity(schema string, table str
 	return r0
 }
 
-// CreateTableLikeTable provides a mock function with given fields: schema, table, parent
-func (_m *PostgreSQLClient) CreateTableLikeTable(schema string, table string, parent string) error {
-	ret := _m.Called(schema, table, parent)
+// CreateTableLikeTable provides a mock function with given fields: schema, table, parent, reloptionsSource
+func (_m *PostgreSQLClient) CreateTableLikeTable(schema string, table string, parent string, reloptionsSource string) error {
+	ret := _m.Called(schema, table, parent, reloptionsSource)
 
 	var r0 error
-	if rf, ok := ret.Get(0).(func(string, string, string) error); ok {
-		r0 = rf(schema, table, parent)
+	if rf, ok := ret.Get(0).(func(string, string, string, string) error); ok {
+		r0 = rf(schema, table, parent, reloptionsSource)
 	} else {
 		r0 = ret.Error(0)
 	}
