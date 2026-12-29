@@ -18,7 +18,7 @@ type PostgreSQLClient interface {
 	IsTableExists(schema, table string) (bool, error)
 	IsPartitionAttached(schema, table string) (bool, error)
 	AttachPartition(schema, table, parent, lowerBound, upperBound string) error
-	CreateTableLikeTable(schema, table, parent string) error
+	CreateTableLikeTable(schema, table, parent, reloptionsSource string) error
 	GetColumnDataType(schema, table, column string) (postgresql.ColumnType, error)
 	GetPartitionSettings(schema, table string) (strategy, key string, err error)
 	DropTable(schema, table string) error

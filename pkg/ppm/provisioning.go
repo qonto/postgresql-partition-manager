@@ -103,6 +103,30 @@ func (p PPM) provisionPartitionsFor(config partition.Configuration, at time.Time
 	return nil
 }
 
+// reloptionsSource returns the name of the table to copy storage parameters from: the attached
+// partition with the highest bounds. It returns an empty string if the table has no partition
+// yet, or if the configuration disables the copy of storage parameters.
+func (p PPM) reloptionsSource(config partition.Configuration, newPartition partition.Partition) (string, error) {
+	if !config.CopyReloptions {
+		return "", nil
+	}
+
+	partitions, err := p.ListPartitions(newPartition.Schema, newPartition.ParentTable)
+	if err != nil {
+		return "", fmt.Errorf("could not list partitions: %w", err)
+	}
+
+	var latest partition.Partition
+
+	for _, candidate := range partitions {
+		if candidate.UpperBound.After(latest.UpperBound) {
+			latest = candidate
+		}
+	}
+
+	return latest.Name, nil
+}
+
 func (p PPM) CreatePartition(partitionConfiguration partition.Configuration, partition partition.Partition) error {
 	p.logger.Debug("Creating partition", "schema", partition.Schema, "table", partition.Name)
 
@@ -122,7 +146,12 @@ func (p PPM) CreatePartition(partitionConfiguration partition.Configuration, par
 	}
 
 	if !tableExists {
-		err := p.db.CreateTableLikeTable(partition.Schema, partition.Name, partition.ParentTable)
+		reloptionsSource, err := p.reloptionsSource(partitionConfiguration, partition)
+		if err != nil {
+			return fmt.Errorf("failed to find the source of storage parameters: %w", err)
+		}
+
+		err = p.db.CreateTableLikeTable(partition.Schema, partition.Name, partition.ParentTable, reloptionsSource)
 		if err != nil {
 			return fmt.Errorf("failed to create table: %w", err)
 		}
