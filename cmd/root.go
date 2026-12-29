@@ -2,6 +2,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -116,11 +117,37 @@ func initConfig() {
 		}
 	}
 
-	if err := viper.ReadInConfig(); err == nil {
-		fmt.Fprintln(os.Stderr, "Using config file:", viper.ConfigFileUsed())
+	if err := readConfigFile(viper.GetViper()); err != nil {
+		fmt.Println("ERROR:", err)
+		os.Exit(configErrorExitCode)
 	}
 
 	viper.SetEnvPrefix("postgresql_partition_manager") // will be uppercased automatically
 	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
 	viper.AutomaticEnv()
+}
+
+// readConfigFile reads the configuration file, if there is one. Running without
+// a configuration file is allowed, but a file that can't be read or parsed is an error.
+func readConfigFile(v *viper.Viper) error {
+	// Viper guesses the format from the extension: assume YAML when there is none
+	if path := v.ConfigFileUsed(); path != "" && filepath.Ext(path) == "" {
+		v.SetConfigType("yaml")
+	}
+
+	err := v.ReadInConfig()
+
+	var notFound viper.ConfigFileNotFoundError
+
+	if errors.As(err, &notFound) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("unable to read configuration file %q: %w", v.ConfigFileUsed(), err)
+	}
+
+	fmt.Fprintln(os.Stderr, "Using config file:", v.ConfigFileUsed())
+
+	return nil
 }
